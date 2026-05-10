@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UAP Disclosure 2026 — Release 01 Analysis</title>
+<style>
+  :root {
+    --bg: #0a0a0a;
+    --panel: #141414;
+    --border: #2a2a2a;
+    --fg: #e8e8e8;
+    --muted: #9a9a9a;
+    --accent: #6ee7ff;
+    --accent-dim: #2a5560;
+    --warn: #f5a524;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    background: var(--bg); color: var(--fg);
+    margin: 0; padding: 0;
+  }
+  header {
+    padding: 60px 24px 40px; text-align: center;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(180deg, #0a0a0a, #0f0f0f);
+  }
+  header h1 {
+    font-size: 32px; margin: 0 0 8px; letter-spacing: -0.02em;
+    color: var(--fg);
+  }
+  header .sub {
+    color: var(--muted); font-size: 14px;
+    max-width: 680px; margin: 0 auto;
+  }
+  main { max-width: 880px; margin: 0 auto; padding: 32px 24px; }
+  section {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 8px; padding: 24px 28px; margin: 0 0 24px;
+  }
+  section h2 {
+    font-size: 20px; margin: 0 0 16px; color: var(--accent);
+    border-bottom: 1px solid var(--accent-dim); padding-bottom: 8px;
+  }
+  section h3 { font-size: 16px; color: var(--fg); margin: 20px 0 8px; }
+  p { margin: 0 0 12px; }
+  ul { margin: 0 0 12px; padding-left: 22px; }
+  li { margin-bottom: 4px; }
+  blockquote {
+    border-left: 3px solid var(--accent-dim); margin: 12px 0;
+    padding: 8px 16px; color: var(--muted); font-style: italic;
+    background: #0c0c0c;
+  }
+  cite { font-style: normal; display: block; margin-top: 6px; font-size: 13px; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 12px 0; }
+  th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: #181818; color: var(--accent); font-weight: 600; }
+  tr:nth-child(even) td { background: #101010; }
+  .pill {
+    display: inline-block; font-size: 12px; padding: 2px 8px;
+    border-radius: 999px; border: 1px solid var(--accent-dim);
+    color: var(--accent); margin-right: 6px;
+  }
+  .note {
+    border-left: 3px solid var(--warn); padding: 8px 14px;
+    background: #1a1610; color: #d8c89a; font-size: 14px; margin: 12px 0;
+  }
+  a { color: var(--accent); }
+  footer {
+    text-align: center; padding: 32px 16px 60px; color: var(--muted);
+    font-size: 13px; border-top: 1px solid var(--border); margin-top: 40px;
+  }
+  .stats {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 12px; margin: 16px 0;
+  }
+  .stat {
+    background: #0c0c0c; border: 1px solid var(--border);
+    padding: 12px; border-radius: 6px; text-align: center;
+  }
+  .stat .n { font-size: 24px; color: var(--accent); display: block; }
+  .stat .l { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+  .quote-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0; }
+  .quote-pair > div { background: #0c0c0c; border: 1px solid var(--border); padding: 10px 14px; border-radius: 6px; font-size: 14px; }
+  .quote-pair .label { color: var(--accent); font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 4px; }
+  .quote-pair .body { color: var(--fg); font-style: italic; }
+  details { background: #0c0c0c; border: 1px solid var(--border); padding: 8px 14px; border-radius: 6px; margin: 8px 0; }
+  details summary { cursor: pointer; color: var(--accent); }
+  details[open] summary { margin-bottom: 8px; }
+  code { background: #181818; padding: 1px 6px; border-radius: 3px; font-size: 13px; color: var(--accent); }
+  @media (max-width: 600px) { .quote-pair { grid-template-columns: 1fr; } }
+  .callout-red {
+    border-left: 3px solid #ff4444; padding: 10px 16px;
+    background: #1a0d0d; color: #e8c8c8; font-size: 14px; margin: 14px 0;
+    border-radius: 0 4px 4px 0;
+  }
+  .callout-red strong { color: #ff8888; }
+  .mission-table td.quote-cell { font-size: 12px; color: var(--muted); max-width: 360px; }
+  .mission-table td.pr-cell { white-space: nowrap; }
+  .tag-critical td { border-left: 3px solid #ff4444; }
+  .tag-prosaic-id td { border-left: 3px solid #f5a623; }
+  .tag-sensor-artifact td { border-left: 3px solid #7ed321; }
+  .tag-single-sensor td { border-left: 3px solid #4a90e2; }
+  .tag-reflection-doubt td { border-left: 3px solid #9b59b6; }
+  .findings-grid { margin: 16px 0; }
+  .finding-card { background: #0c0c0c; border: 1px solid var(--border); padding: 14px 18px; border-radius: 6px; }
+  .finding-card h3 { margin: 0 0 10px; font-size: 14px; color: var(--accent); }
+  .finding-card ul { margin: 0; font-size: 14px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>UAP Disclosure 2026 — Release 01 Analysis</h1>
+  <p class="sub">A grounded summary of the May 8, 2026 Department of War tranche, what the historical record actually supports, and what remains speculation. Last updated 2026-05-10.</p>
+</header>
+
+<main>
+
+<section>
+  <h2>What this is, in one paragraph</h2>
+  <p>On May 8, 2026, the U.S. Department of War (DOW), with support from the Office of the Director of National Intelligence (ODNI), published the first tranche of declassified UAP records at <a href="https://www.war.gov/UFO/">war.gov/UFO</a>. The release contains <strong>161 files</strong> labeled "Release 01," and is described as the start of a rolling effort, with new tranches every few weeks. All materials are <em>unresolved</em> cases — the government states it has not been able to make a definitive determination. Resolved cases are reported separately under existing statute.</p>
+  <div class="stats">
+    <div class="stat"><span class="n">161</span><span class="l">Files in Release 01</span></div>
+    <div class="stat"><span class="n">119 / 28 / 14</span><span class="l">PDFs / Videos / Images</span></div>
+    <div class="stat"><span class="n">May 8, 2026</span><span class="l">Cleared for release</span></div>
+    <div class="stat"><span class="n">Feb 19, 2026</span><span class="l">Trump directive</span></div>
+  </div>
+  <p>Breakdown by submitting agency: <strong>82 Department of War, 57 FBI, 15 NASA, 7 Department of State.</strong> The videos are not stored on war.gov itself — they're mirrored on <a href="https://www.dvidshub.net/">DVIDS</a> (Defense Visual Information Distribution Service), the DoD's standard public-media platform.</p>
+</section>
+
+<section>
+  <h2>Terminology</h2>
+  <ul>
+    <li><strong>UFO</strong> — Unidentified Flying Object. Anything in the sky that hasn't yet been identified. Plane, drone, balloon, planet, bird, atmospheric artifact, sensor glitch — or unresolved.</li>
+    <li><strong>UAP</strong> — Unidentified Anomalous Phenomena. The current Pentagon term. Broader than UFO: covers air, sea (USOs), space, and trans-medium objects.</li>
+    <li><strong>AARO</strong> — All-domain Anomaly Resolution Office, the DoD body that catalogues and investigates UAP reports.</li>
+    <li><strong>ODNI</strong> — Office of the Director of National Intelligence, supporting agency on this release.</li>
+    <li><strong>Unresolved</strong> — government did not reach a definitive identification. Often a data-quality problem, not a claim of exotic origin.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>The Release 01 directive and statement (verbatim)</h2>
+  <p>From Trump's Truth Social post (Feb 19, 2026), as reproduced on war.gov/UFO:</p>
+  <blockquote>
+    Based on the tremendous interest shown, I will be directing the Secretary of War, and other relevant departments and agencies, to begin the process of identifying and releasing government files related to alien and extraterrestrial life, unidentified aerial phenomena (UAP), and unidentified flying objects (UFOs), and any and all other information connected to these highly complex, but extremely interesting and important, matters. God bless America!
+    <cite>— Donald J. Trump, Truth Social, 2026-02-19</cite>
+  </blockquote>
+  <p>From Secretary of War Pete Hegseth, accompanying the May 8 release:</p>
+  <blockquote>
+    The Department of War is in lockstep with President Trump to bring unprecedented transparency regarding our government's understanding of Unidentified Anomalous Phenomena. These files, hidden behind classifications, have long fueled justified speculation — and it's time the American people see it for themselves. This release of declassified documents demonstrates the Trump Administration's earnest commitment to unprecedented transparency.
+    <cite>— Pete Hegseth, U.S. Secretary of War</cite>
+  </blockquote>
+</section>
+
+<section>
+  <h2>The DVIDS layer — what war.gov downplays</h2>
+  <p>The 28 video records on war.gov are streamed from <code>dvidshub.net</code>, not war.gov. DVIDS is the DoD's public media platform, and its captions follow a long-standing convention: every asset includes the original submitting command, the operator's contemporaneous tactical assessment, and cross-references to the underlying mission report. War.gov's UI does not surface that detail — every video on the landing page is uniformly labeled "Unresolved UAP Report," dated by the year only.</p>
+  <p>Reading the DVIDS captions for all 27 DOW-UAP-PR videos in this release, two things stand out:</p>
+
+  <h3>1. Some "UAP" reports were already identified by the operator</h3>
+  <div class="quote-pair">
+    <div>
+      <div class="label">War.gov landing card (PR-21)</div>
+      <div class="body">DOW-UAP-PR21, Unresolved UAP Report, Iraq, May 2022</div>
+    </div>
+    <div>
+      <div class="label">DVIDS caption for the same file</div>
+      <div class="body">"An accompanying mission report, DoW-UAP-D14, described the UAP as a 'probable SU-27/35.'"</div>
+    </div>
+  </div>
+  <p>An SU-27/35 is a Russian fighter aircraft. The operator who submitted it identified it as a probable Russian jet at the time. It's still in the "Unresolved UAP" tranche.</p>
+
+  <div class="quote-pair">
+    <div>
+      <div class="label">War.gov landing card (PR-19)</div>
+      <div class="body">DOW-UAP-PR19, Unresolved UAP Report, Middle East, May 2022</div>
+    </div>
+    <div>
+      <div class="label">DVIDS caption for the same file</div>
+      <div class="body">"An accompanying mission report, DoW-UAP-D10, described the observation as a 'possible missile' moving across the field-of-view. The report also described four other objects not depicted in the video as 'possible birds.'"</div>
+    </div>
+  </div>
+
+  <h3>2. Multiple "UAP" entries are flagged in their own reports as sensor artifacts</h3>
+  <p>PR-31, PR-32, and PR-33 (Syria, October 2024) are three separate video entries all from the same observation. Each report explicitly says:</p>
+  <blockquote>"a 'misshapen and uneven ball of white light,' and reported that a 'light/glare halo effect' occurred at the top of the FMV feed."</blockquote>
+  <p>That description — uneven ball of light with a halo effect at the top of the feed — is the textbook signature of IR/full-motion-video sensor glare, typically caused by a heat source (often the platform itself) bleeding into the sensor optics. The operator flagged it as a glare effect at the time. The release counts it as three separate UAP entries.</p>
+
+  <p>PR-29 (UAE, June 2024): the observer wrote that "the UAP may instead be a reflection from an object in the water." Self-doubt baked into the original report.</p>
+
+  <p>PR-28 (Greece, January 2024): the object was "only detectable via short-wave infrared (SWIR) sensor." Detection on a single sensor modality, with no other system seeing the object, is a textbook sensor-artifact pattern.</p>
+
+  <p>PR-36 (Middle East, May 2020): filed as a "Range Fouler report" — military jargon for an unauthorized aircraft transiting a training range. That's a flight-safety category, not an anomaly category.</p>
+
+  <h3>3. Many entries have no human description at all</h3>
+  <p>Of the 27 DOW-UAP-PR videos, <strong>12 have no description provided by the original reporter</strong>. The DVIDS caption for each says, verbatim, "The reporter did not provide any oral or written description of the observation." For those entries the only narrative comes from AARO writing a sensor-feed description after the fact for the release.</p>
+  <ul>
+    <li>No description: PR-37, 38, 39, 41, 42, 43, 44, 45, 46, 47, 48, 49</li>
+    <li>Identified at the time as a known thing: PR-19 (missile + birds), PR-21 (SU-27/35)</li>
+    <li>Sensor artifact called out in the report: PR-31, PR-32, PR-33 (halo/glare), PR-28 (single-sensor SWIR-only), PR-29 (possible reflection)</li>
+  </ul>
+  <p>That's 18 of 27 video records where the "mystery" framing on war.gov is doing serious lifting over what the original report actually said. The remaining 9 are genuine "operator saw something on a sensor and couldn't explain it" cases.</p>
+
+  <details>
+    <summary>Notable specific descriptions in the remaining 9</summary>
+    <ul>
+      <li><strong>PR-34</strong> (Greece, October 2023): "flying near the surface of the ocean and making multiple '90-degree turns' at approximately 80 miles per hour." This is one of the more eyebrow-raising entries — note though that 80 mph at sea-level is unremarkable for aircraft, and the IR sensor's resolution at distance can introduce apparent-motion artifacts.</li>
+      <li><strong>PR-22</strong> (Syria, July 2022): "moving from north to south" — directional only.</li>
+      <li><strong>PR-23</strong> (Iraq, December 2022): "flying west to east" — directional only.</li>
+      <li><strong>PR-26</strong> (UAE, October 2023): a still image, with the original reporter having drawn a red circle on it before submitting. Operator "unable to positively identify."</li>
+      <li><strong>PR-27</strong> (UAE, October 2023): the long 4:57 sensor track, but the report text only "mentions a UAP was observed."</li>
+      <li><strong>PR-35</strong> (Greece, October 2023): "small and circular, flying near the surface of the ocean toward land."</li>
+      <li><strong>PR-40</strong> (Middle East, 2020): the original reporter annotated their video with the phrase "U/I SMALL THERMAL SIGNATURE" — operator's own term was "Unidentified small thermal signature," not "anomalous phenomenon."</li>
+    </ul>
+  </details>
+</section>
+
+<section>
+  <h2>Forensic notes — what the files themselves reveal</h2>
+  <p>I pulled a sample of files (2 FBI PDFs, 4 slideshow images, 1 video) and ran them through <code>exiftool</code> / <code>ffprobe</code> / <code>pdfinfo</code> / <code>qpdf</code>. Findings:</p>
+  <ul>
+    <li><strong>The PDFs were freshly assembled the day before release.</strong> Both FBI files I sampled (case 62-HQ-83894, sections 2 and 10) have <code>CreationDate</code> of 2026-05-06 to 2026-05-07. They are not raw archive scans — the redaction/release pipeline ran in the final 24–48 hours.</li>
+    <li><strong>The PDFs are image-only.</strong> Each page is a single embedded JPEG; there is no text layer. <code>pdftotext</code> extracts 184 form-feed characters from a 184-page document and nothing else. That's the conservative redaction approach — even if the redactor's tool had been buggy, no text could leak via copy/paste because the document is pictures of paper, not text.</li>
+    <li><strong>The PDF "encryption" is theater.</strong> AES-256 with print-allowed but copy-disabled, and no user password — meaning the decryption key is in the file. <code>qpdf --decrypt</code> strips it in milliseconds. The protection only deters polite PDF readers; tools like qpdf and mupdf ignore it. (Didn't matter here, because there was no text layer to extract anyway.)</li>
+    <li><strong>The slideshow JPEGs are scrubbed of EXIF.</strong> No camera, no GPS, no original capture timestamps, no software tag. All four images I sampled are uniformly 1296×864 at 144 DPI — re-encoded through the same web export pipeline, not originals.</li>
+    <li><strong>The MP4 atom timestamps are zeroed.</strong> The PR-19 video has <code>CreateDate: 0000:00:00</code>, <code>ModifyDate: 0000:00:00</code>, <code>TrackCreateDate: 0000:00:00</code>, <code>TrackModifyDate: 0000:00:00</code>. Generic ISO base-media MP4 with no source-platform identifier. They scrubbed the technical metadata professionally.</li>
+    <li><strong>DVIDS upload time for PR-19: 2026-05-07 23:17 EDT</strong> — 11:17 PM the night before the public release. Matches the PDF CreationDate window.</li>
+  </ul>
+  <p>The technical metadata is scrubbed cleanly. The narrative metadata on DVIDS is not. The latter is where the story is.</p>
+</section>
+
+<section>
+  <h2>Forensic notes — the 41 mission-report PDFs</h2>
+  <p>Running every <code>DOW-UAP-D##</code> file through <code>pdfinfo</code>, <code>exiftool</code>, <code>qpdf</code>, and <code>pdftotext</code> exposes more about the release pipeline than the files reveal individually. Findings:</p>
+  <ul>
+    <li><strong>Two MDR releases were merged with hidden renumbering.</strong> 24 files use the format <code>DOW-UAP-D##, [Type], [Loc], [Date]</code> (uppercase, full title) with internal IDs matching their filenames (D3–D48). The other 17 use <code>DoW-UAP-D##</code> (mixed case, terse) with internal IDs <strong>D27–D43 sequential</strong> — but were renumbered to filenames D49, D50, D51, D52, D54, D55, D56, D57, D58, D60, D61, D62, D63, D64, D65, D74, D75. Both batches finalized one day apart: <strong>MDR 26-0028</strong> on May 6 (the renumbered set) and <strong>MDR 26-0038 to 26-0046</strong> on May 7, 2026. The renumbering is invisible from the filename alone — only the internal Title metadata reveals it. There's even a collision: both <code>DOW-UAP-D27</code> (UAE Oct 2023, the actual D27 file) and <code>DoW-UAP-D27</code> (the renumbered D49) coexist, distinguished only by case.</li>
+
+    <li><strong>Two of the largest documents aren't UAP reports.</strong> <code>D48</code> (181 pages, 22 MB) is <em>"Modeling Unlikely Space-Booster Failures in Risk Calculations,"</em> RTI Report 5180/77-43F — a 1996 contractor study for the 30th and 45th Space Wings (Vandenberg / Patrick AFB) on Atlas, Titan, and Delta booster reliability. <code>D49</code> (113 pages, 9 MB) is the 30th Space Wing Office of History's <em>Vandenberg AFB Launch Summary 1958–2000</em>. Together: <strong>294 pages of space-launch reference material with zero UAP mentions in either</strong>, no USCENTCOM declassification stamps (unlike all other files), and a 16-year temporal gap between D49's last entry (Feb 2000) and the earliest UAP report in this corpus (D55, Nov 2016). Most plausible reading: they're bundled context for UAP claims from the 1960s–1990s that aren't in this release. The release is therefore a hybrid — 39 actual UAP MISREPs plus 2 historical reference documents that may have been findable in archives all along.</li>
+
+    <li><strong>D20's title metadata is wrong on both location and year.</strong> The internal Title reads <em>"DOW-UAP-D20, Mission Report, Southern United States, 2020."</em> The actual content shows an F-16CM 2-ship taking off from Prince Sultan Air Base, Saudi Arabia, on <strong>19 March 2023</strong>, transiting Iraq and Syria airspace under Operation Inherent Resolve, observing UAPs in the Eastern Syria Security Area. Not Southern US. Not 2020. Whether the metadata was a clerical error or a draft template that never got updated, the result is that any analyst trusting the title would mis-locate the report by half a world and three years.</li>
+
+    <li><strong>The "no extract" encryption flag is advisory only.</strong> All 41 files use AES-256 with the same permission profile and an empty user password. <code>pdftotext</code> from poppler ignores the flag entirely and extracts the underlying text layer. For scanned files, that text layer was added by Adobe Acrobat's Paper Capture OCR — invisible beneath the page image but fully readable. The encryption deters polite PDF readers; any forensic tool walks straight through it.</li>
+
+    <li><strong>JBIG2 compression introduces a numeric-substitution risk on 14 files.</strong> Files produced via Acrobat 26 Paper Capture (D14, D16, D18, D19, D20, D23, D33, D35, D38, D48, D49, D61, D62, D64) use JBIG2 for bilevel images. The Xerox JBIG2 character-substitution bug (notably 6↔8 swaps) means coordinates, times, and altitudes from these files should be cross-verified. D20's <code>FL600</code> and D62's <code>FL040</code> are unusual values that could be either real or substitution artifacts. Born-digital files (D3–D8, D25, D27, D28, D32, D50–D54, D60, D63, D65, D74, D75) carry no JBIG2 risk.</li>
+
+    <li><strong>Eight reserved slots (D66–D73) sit empty in the external numbering.</strong> The filename sequence runs D3–D75 with 34 numbers absent. The continuous gap D66–D73 (eight in a row) likely represents pending or withheld documents reserved for a future MDR. Internally Series 2's IDs are continuous D27–D43 with no gaps — so these are externally-reserved slots, not internal omissions.</li>
+
+    <li><strong>D49 was created February 7, 2024 — 14 months before any other Series 2 file.</strong> The 113-page Vandenberg launch summary was prepared well ahead of the rest of the batch and sat in the production pipeline through the entire 2025–2026 buildup. What triggered its preparation in early 2024 isn't visible in the metadata, but the timing aligns roughly with AARO's <em>Historical Record Report Volume 1</em> (March 2024) — possibly compiled as supporting evidence for that effort.</li>
+
+    <li><strong>D74 and D75 sat encrypted for 11 months.</strong> Both have CreationDate of May 16, 2025 but ModDate of May 6, 2026. They are also the only two Series 2 files that retained the original MISREP form's Optional Content Group layers — suggesting they were the prototypes for the Series 2 packaging that the rest of the batch was modelled on.</li>
+
+    <li><strong>Series 1 went through three post-creation revisions; Series 2 went through one.</strong> Series 1 files have four <code>%%EOF</code> markers each (skeleton form template → bulk content add → small modification → final encryption). Series 2 has two markers (skeleton → final). Earlier xref tables were checked for recoverable pre-redaction content; they contain only empty form skeletons. Redactions were baked into the bulk content addition, not applied as later overlays — clean tradecraft.</li>
+  </ul>
+  <p style="font-size:13px; color:var(--muted)">Full metadata forensic report: <code>uap-files/forensic-report.md</code>.</p>
+</section>
+
+<section id="mission-reports">
+  <h2>Mission Reports (D## files) — What Operators Actually Wrote</h2>
+  <p>The <strong>DOW-UAP-D##</strong> files are the underlying declassified documents — mission reports, range-fouler debriefs, and email correspondence — that the DVIDS video captions quote from. All 41 released PDFs have been downloaded and text-extracted here. The table below is drawn from the operator's own words in the original SECRET//REL TO USA, FVEY reports, now declassified.</p>
+
+  <div class="callout-red">
+    <strong>The D14 / PR-21 correction:</strong> The war.gov framing presents PR-21 as an "unresolved UAP" where a screener spotted an unknown object. D14 (now readable in full) shows the same 20-hour ISR mission contained <em>two separate events</em>:
+    <ol style="margin:8px 0 4px; padding-left:18px;">
+      <li><strong>OBSERVATION entry (0011Z):</strong> "ONE PROBABLE SU-27/35 LANDING IVO 36SYE6…" at Bassel al-Assad/Latakia airfield, Syria. Filed as a routine OBSERVATION of a military aircraft, not under the UAP section of the report.</li>
+      <li><strong>UAP entry (0117Z, 66 minutes later):</strong> "Observed a UAP fly north to north east and followed as long as possible. Screener COULD NOT GET A POSITIVE ID on the UAP." — a separate, genuinely unresolved small contact.</li>
+    </ol>
+    The SU-27/35 is not the UAP. The war.gov packaging conflates both events under "Unresolved UAP Report."
+  </div>
+
+  <table class="mission-table">
+    <thead>
+      <tr>
+        <th>Report</th>
+        <th>Video</th>
+        <th>Location / Date</th>
+        <th>Sensor</th>
+        <th>Operator's exact language (from declassified document)</th>
+        <th>Assessment</th>
+      </tr>
+    </thead>
+    <tbody>
+    <tr class="mission-row tag-prosaic-id">
+      <td class="pr-cell"><strong>D10</strong></td>
+      <td>PR-19</td>
+      <td>Middle East, May 2022</td>
+      <td>FMV</td>
+      <td class="quote-cell">5 UAPs observed. First: "visual recognition of a possible MISSILE fly across the FOV." Remaining 4: "fit closer to the profile of possible BIRDS." Dust hindered FMV collection.</td>
+      <td><span class="tag-badge" style="background:#f5a623;color:#000;font-size:0.7em;padding:2px 6px;border-radius:3px;">PROSAIC ID</span></td>
+    </tr>
+    <tr class="mission-row tag-unresolved">
+      <td class="pr-cell"><strong>D12</strong></td>
+      <td>—</td>
+      <td>Iraq, May 2022</td>
+      <td>FMV</td>
+      <td class="quote-cell">"Observed a UAP fly N to NE and followed as long as possible. Screener COULD NOT GET A POSITIVE ID on the UAP."</td>
+      <td><span class="tag-badge" style="background:#555;color:#fff;font-size:0.7em;padding:2px 6px;border-radius:3px;">UNRESOLVED</span></td>
+    </tr>
+    <tr class="mission-row tag-critical">
+      <td class="pr-cell"><strong>D14</strong> ⚑</td>
+      <td>PR-21</td>
+      <td>Syria (Latakia), May 2022</td>
+      <td>FMV</td>
+      <td class="quote-cell"><em>Two events, same mission:</em> (1) OBSERVATION: "ONE PROBABLE SU-27/35 LANDING" at Latakia AFB (0011Z). (2) UAP: separate small contact at 0117Z — "Screener COULD NOT GET A POSITIVE ID." Also reacted to by 1–3 RFAF SU-30 aircraft during the mission.</td>
+      <td><span class="tag-badge" style="background:#ff4444;color:#fff;font-size:0.7em;padding:2px 6px;border-radius:3px;">KEY FINDING</span></td>
+    </tr>
+    <tr class="mission-row tag-unresolved">
+      <td class="pr-cell"><strong>D16</strong></td>
+      <td>—</td>
+      <td>Syria, Jul 2022</td>
+      <td>FMV</td>
+      <td class="quote-cell">UAP "occurred in less than a minute, moving N to S." No further detail.</td>
+      <td><span class="tag-badge" style="background:#555;color:#fff;font-size:0.7em;padding:2px 6px;border-radius:3px;">BRIEF</span></td>
+    </tr>
+    <tr class="mission-row tag-unresolved">
+      <td class="pr-cell"><strong>D18</strong></td>
+      <td>—</td>
+      <td>Iraq, Dec 2022</td>
+      <td>FMV</td>
+      <td class="quote-cell">"1x possible UAP/UAV flying W to E." Did not follow. Continued mission as tasked.</td>
+      <td><span class="tag-badge" style="background:#555;color:#fff;font-size:0.7em;padding:2px 6px;border-radius:3px;">BRIEF</span></td>
+    </tr>
+    <tr class="mission-row tag-prosaic-id">
+      <td class="pr-cell"><strong>D19</strong></td>
+      <td>—</td>
+      <td>Syria, Feb 2023</td>
+      <td>FMV</td>
+      <td class="quote-cell">0025Z: "3x POSS UAP IVO Shaddadi. NO RADAR RETURNS from UAP. 2 WHITE OBJECTS IR SIGNIFICANT." Then 0135Z same mission: "1x POSS BALLOON IVO Shaddadi at FL210."</td>
+      <td><span class="tag-badge" style="background:#f5a623;color:#000;font-size:0.7em;padding:2px 6px;border-radius:3px;">PROSAIC ID</span></td>
+    </tr>
+    <tr class="mission-row tag-sensor-artifact">
+      <td class="pr-cell"><strong>D20</strong> ⚠</td>
+      <td>—</td>
+      <td>Eastern Syria, Mar 2023<br><span style="color:var(--warn); font-size:11px;">(metadata title says "Southern US, 2020" — wrong)</span></td>
+      <td>Targeting pod (TV)</td>
+      <td class="quote-cell">F-16CM 2-ship out of Prince Sultan AB, Saudi Arabia, Operation Inherent Resolve. "Several BRIGHT OBJECTS MANEUVERING QUICKLY W to E NE OF RLZ." Each obtained on targeting pod for ~20 seconds before "BECOMING DIM AND DISAPPEARING" from targeting pod. "Not seen in formations as in prior sorties." Crew explicitly compared signature against a star — different.</td>
+      <td><span class="tag-badge" style="background:#7ed321;color:#000;font-size:0.7em;padding:2px 6px;border-radius:3px;">SENSOR ARTIFACT</span></td>
+    </tr>
+    <tr class="mission-row tag-single-sensor">
+      <td class="pr-cell"><strong>D25</strong></td>
+      <td>PR-28</td>
+      <td>Greece, Jan 2024</td>
+      <td>SWIR only</td>
+      <td class="quote-cell">"ROUND DIAMOND SHAPE WITH STRAIGHT, NON MANUEVERABLE 'TAIL'." ~434 knots. "THE UAP ONLY APPEARED ON THE SWIR CAMERA." Event: ~2 minutes.</td>
+      <td><span class="tag-badge" style="background:#4a90e2;color:#fff;font-size:0.7em;padding:2px 6px;border-radius:3px;">SINGLE-SENSOR</span></td>
+    </tr>
+    <tr class="mission-row tag-reflection-doubt">
+      <td class="pr-cell"><strong>D27</strong></td>
+      <td>—</td>
+      <td>UAE, Oct 2023</td>
+      <td>IR</td>
+      <td class="quote-cell">"GLOWING HOT SPHERICAL OBJECT WITH VERTICAL CYLINDRICAL POLE/BAR AT BOTTOM. POSS REFLECTION FROM THE OBJECT IN THE WATER. Moving at 140 knots."</td>
+      <td><span class="tag-badge" style="background:#9b59b6;color:#fff;font-size:0.7em;padding:2px 6px;border-radius:3px;">OPERATOR DOUBT</span></td>
+    </tr>
+    <tr class="mission-row tag-sensor-artifact">
+      <td class="pr-cell"><strong>D28</strong></td>
+      <td>—</td>
+      <td>East China Sea, 2024</td>
+      <td>IR (MX-20/MX-25)</td>
+      <td class="quote-cell">"UAP CREATED IR LENS FLARE ON MX-20 &amp; MX-25 SENSORS, INDICATING A SIGNIFICANT HEAT SOURCE." Occurred immediately after AGM-176 weapons release. Aircraft did not reobserve the UAP.</td>
+      <td><span class="tag-badge" style="background:#7ed321;color:#000;font-size:0.7em;padding:2px 6px;border-radius:3px;">SENSOR ARTIFACT</span></td>
+    </tr>
+    <tr class="mission-row tag-sensor-artifact">
+      <td class="pr-cell"><strong>D32</strong></td>
+      <td>PR-31/32/33</td>
+      <td>Syria, Oct 2024</td>
+      <td>FMV</td>
+      <td class="quote-cell">"MISHAPEN AND UNEVEN BALL OF WHITE LIGHT." Multiple "LIGHT/GLARE HALO EFFECT AT THE TOP OF FMV FEED." Aircrew: "BENIGN, no mission impact." Official UAP Physical State field: PLASMA.</td>
+      <td><span class="tag-badge" style="background:#7ed321;color:#000;font-size:0.7em;padding:2px 6px;border-radius:3px;">SENSOR ARTIFACT</span></td>
+    </tr>
+    <tr class="mission-row tag-unresolved">
+      <td class="pr-cell"><strong>D33</strong> ★</td>
+      <td>PR-34</td>
+      <td>Greece, Oct 2023</td>
+      <td>FMV</td>
+      <td class="quote-cell">"SEEMINGLY CIRCULAR, TOO SMALL TO MAKE OUT DETAILS." Flying just above ocean surface. "TOOK MULTIPLE 90 DEGREE TURNS AT AN ESTIMATED 80 MPH." Lost from feed ~3 min after detection.</td>
+      <td><span class="tag-badge" style="background:#e0e0e0;color:#000;font-size:0.7em;padding:2px 6px;border-radius:3px;">UNRESOLVED ★</span></td>
+    </tr>
+    <tr class="mission-row tag-unresolved">
+      <td class="pr-cell"><strong>D38</strong></td>
+      <td>PR-36</td>
+      <td>Middle East, May 2020</td>
+      <td>ATFLIR</td>
+      <td class="quote-cell">"A SOLID WHITE OBJECT flew through FOV. Temporarily lost but reacquired. ERRATIC MOVEMENTS ABOVE THE WATER. Crew obtained 4x zoom but lost due to poor track placement."</td>
+      <td><span class="tag-badge" style="background:#555;color:#fff;font-size:0.7em;padding:2px 6px;border-radius:3px;">RANGE FOULER</span></td>
+    </tr>
+    <tr class="mission-row tag-unresolved">
+      <td class="pr-cell"><strong>D74</strong></td>
+      <td>—</td>
+      <td>Syria, Nov 2023</td>
+      <td>Unknown</td>
+      <td class="quote-cell">"PROB HC UAP SHAPED AS A BOUNCY BALL" from south at ~co-altitude (~424 kts). Dropped altitude and safely passed the aircraft. Observed 7 minutes. "NO EMISSIONS. UAP WAS NOT CONSIDERED A THREAT."</td>
+      <td><span class="tag-badge" style="background:#555;color:#fff;font-size:0.7em;padding:2px 6px;border-radius:3px;">UNRESOLVED</span></td>
+    </tr>
+    </tbody>
+  </table>
+
+  <div class="findings-grid">
+    <div class="finding-card">
+      <h3>Across the 39 actual UAP reports (the corpus is 41 files; D48 and D49 are space-launch reference material — see forensic notes above):</h3>
+      <ul>
+        <li><strong>2 reports</strong> have operator-provided prosaic IDs: missile+birds (D10), balloon (D19).</li>
+        <li><strong>3 reports</strong> describe sensor artifacts: IR lens flare during weapons employment (D28), dim-and-disappear on targeting pod (D20), glare/halo on FMV feed (D32 — same set as PR-31/32/33).</li>
+        <li><strong>1 report</strong> (D27) has explicit operator self-doubt: "POSS REFLECTION FROM THE OBJECT IN THE WATER."</li>
+        <li><strong>1 report</strong> (D25) is single-sensor: object only visible on SWIR, invisible to all other sensors — classic sensor-artifact indicator.</li>
+        <li><strong>D14</strong>: the SU-27/35 is a confirmed aircraft observation (<em>separate</em> from the UAP entry in the same report).</li>
+        <li><strong>D33 / D35</strong>: the 90-degree-turns Greece cases remain the least easily explained in the set.</li>
+        <li><strong>D55</strong> (Nov 2016, P-8A off Latakia): the operator's own assessment is a Russian KCTG cruise missile — not a UAP. Bundled with the corpus anyway.</li>
+        <li><strong>All 41 files have extractable text</strong> via <code>pdftotext</code> (the encryption "no extract" flag is advisory). The seven Arabian Gulf 2020 MISREPs (D3–D8, plus D60/D63/D65) appear sparse on extraction because their content is heavily redacted at source — not because the text layer is missing.</li>
+        <li><strong>D20 metadata correction</strong>: not Southern US 2020 — actually an F-16CM Eastern Syria mission in March 2023.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>What's actually in Release 01</h2>
+  <p>Sampling the published incident slideshow on war.gov/UFO, the verifiable content includes:</p>
+  <table>
+    <thead>
+      <tr><th>Reference</th><th>Source</th><th>Date</th><th>Description (per official caption)</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>FBI Photos 1, A5, B2, B7, B18, B20</td><td>FBI</td><td>Sep–Dec 2025</td><td>Infrared (black hot) stills of unidentified objects over the western U.S.; one captured below a helicopter.</td></tr>
+      <tr><td>NASA-UAP-VM6</td><td>NASA</td><td>1972</td><td>Archival Apollo 17 imagery with an enlarged area of the original photo.</td></tr>
+      <tr><td>2024-04-30 Composite Sketch</td><td>DOW</td><td>Sep 2023</td><td>Recreation of a potential anomalous sighting in the southeastern U.S.</td></tr>
+      <tr><td>DOW-UAP-PR19</td><td>U.S. military operator</td><td>May 2022</td><td>Middle East — UAP "flying across" operator's screen.</td></tr>
+      <tr><td>DOW-UAP-PR26</td><td>U.S. military</td><td>Oct 2023</td><td>Video captured near United Arab Emirates featuring reported UAP.</td></tr>
+      <tr><td>DOW-UAP-PR34 / PR35</td><td>U.S. military operator</td><td>Oct 2023</td><td>Greece — UAP "flying straight above the ocean towards land"; aqua scope-line view.</td></tr>
+      <tr><td>DOW-UAP-PR38</td><td>U.S. military</td><td>2013</td><td>Middle East — eight-pointed area of contrast captured via infrared sensor.</td></tr>
+      <tr><td>DOW-UAP-PR43</td><td>U.S. military operator</td><td>2025</td><td>African airspace — UAP encountered during operations.</td></tr>
+      <tr><td>DOW-UAP-PR45</td><td>U.S. Air Force</td><td>2020</td><td>UAP reported in the southern U.S.</td></tr>
+      <tr><td>DOW-UAP-PR46</td><td>U.S. Indo-Pacific Command</td><td>2024</td><td>Football-shaped object near Japan.</td></tr>
+      <tr><td>DOW-UAP-PR49</td><td>U.S. Army</td><td>2026</td><td>UAP reported in North America.</td></tr>
+    </tbody>
+  </table>
+  <p>The DOW catalog uses identifiers like <code>DOW-UAP-PRxx</code> (numbered into the 40s in this tranche) and FBI section files (<code>65_HS1-...</code> document ranges). The full inventory is browsable at <a href="https://www.war.gov/UFO/">war.gov/UFO</a>.</p>
+  <div class="note">All of these are officially classified <strong>unresolved</strong>. That means the government cannot rule out mundane explanations — birds, drones, balloons, sensor parallax, optical artifacts — as easily as it can confirm them. Unresolved is not a synonym for "extraterrestrial."</div>
+</section>
+
+<section>
+  <h2>Famous prior footage and what reviews actually concluded</h2>
+  <table>
+    <thead>
+      <tr><th>Incident</th><th>Date</th><th>What was filmed</th><th>Best assessment</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Tic-Tac (FLIR1)</td><td>Nov 2004</td><td>Off-California oval, no visible control surfaces; pilot Cmdr. David Fravor visual encounter.</td><td>Unidentified. Independent analyses propose distant aircraft / parallax; no extraterrestrial conclusion supported.</td></tr>
+      <tr><td>Gimbal</td><td>Jan 2015</td><td>Rotating object with apparent halo, U.S. East Coast.</td><td>Unresolved. Glare-on-gimbaled-IR-sensor hypothesis is the leading prosaic explanation.</td></tr>
+      <tr><td>GoFast</td><td>Jan 2015</td><td>"Fast" low object over ocean.</td><td>Likely parallax illusion — geometry suggests modest speed, possibly a bird or balloon.</td></tr>
+    </tbody>
+  </table>
+  <p>AARO's <em>Historical Record Report Volume 1</em> (March 2024) reviewed U.S. UAP records from 1945 to 2023 and concluded it found no evidence of extraterrestrial technology, no evidence of a secret reverse-engineering program, and no evidence of crash retrievals. That assessment is the current official position; the May 2026 release does not, on its face, overturn it.</p>
+</section>
+
+<section>
+  <h2>Timeline (selected milestones)</h2>
+  <ul>
+    <li><strong>1947</strong> — Kenneth Arnold's "flying saucer" report; the Roswell incident (officially a weather/surveillance balloon).</li>
+    <li><strong>1952</strong> — Washington, D.C. radar/visual sightings ("the Washington flap").</li>
+    <li><strong>1947–1969</strong> — Project Sign / Grudge / Blue Book; Blue Book closes in 1969 with ~12,000 cases catalogued, ~6% unidentified.</li>
+    <li><strong>2004</strong> — USS <em>Nimitz</em> Tic-Tac encounter.</li>
+    <li><strong>2015</strong> — Gimbal and GoFast captures off the East Coast.</li>
+    <li><strong>2017</strong> — <em>New York Times</em> reports on the Pentagon's Advanced Aerospace Threat Identification Program (AATIP).</li>
+    <li><strong>2022</strong> — AARO formed; DoD UAP reporting framework formalized.</li>
+    <li><strong>2024</strong> — AARO Historical Record Report Vol. 1 published; finds no ET evidence in U.S. records.</li>
+    <li><strong>Feb 19, 2026</strong> — Trump directs the Secretary of War to identify and release UAP-related records.</li>
+    <li><strong>May 8, 2026</strong> — Department of War publishes Release 01 (161 files) at war.gov/UFO.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>How likely is contact, statistically?</h2>
+  <p>The Drake Equation estimates the number of currently communicative civilizations in our galaxy:</p>
+  <p><code>N = R<sub>*</sub> · f<sub>p</sub> · n<sub>e</sub> · f<sub>l</sub> · f<sub>i</sub> · f<sub>c</sub> · L</code></p>
+  <ul>
+    <li><strong>R<sub>*</sub></strong> — star-formation rate (~1.5–3 stars/year in the Milky Way)</li>
+    <li><strong>f<sub>p</sub></strong> — fraction of stars with planets (Kepler-era estimates: ~1.0)</li>
+    <li><strong>n<sub>e</sub></strong> — habitable planets per planet-bearing system (~0.1–0.4)</li>
+    <li><strong>f<sub>l</sub></strong> — fraction where life arises (highly uncertain)</li>
+    <li><strong>f<sub>i</sub></strong> — fraction that develops intelligence (highly uncertain)</li>
+    <li><strong>f<sub>c</sub></strong> — fraction that emits detectable signals (~0.1–0.2)</li>
+    <li><strong>L</strong> — average lifetime of communicative civilizations (decades to billions of years)</li>
+  </ul>
+  <p>Plug in central guesses and you get anywhere from "we're alone in the galaxy" to "tens of thousands of broadcasters." The equation is mostly a <em>structuring tool</em> — it tells you what you don't know more than what you do.</p>
+  <h3>Fermi Paradox</h3>
+  <p>If even modest values for those parameters are right, the galaxy should be conspicuously occupied. It isn't (or isn't visibly). Proposed resolutions: rare-Earth (life or intelligence is unusual), Great Filter (most civilizations don't last), zoo hypothesis (we're being observed but not contacted), dark forest (everyone's hiding), or simulation/aestivation arguments. None are testable from a couple of IR clips.</p>
+</section>
+
+<section>
+  <h2>What this release does <em>not</em> establish</h2>
+  <ul>
+    <li>It does not confirm extraterrestrial origin of any object. Every Release 01 case is officially "unresolved." The DVIDS captions for several show operator-time identifications of mundane things (Russian fighter, possible missile, possible birds, sensor halo).</li>
+    <li>It does not contradict AARO's 2024 finding that U.S. records contain no evidence of ET technology or reverse-engineering programs. If anything the DVIDS layer reinforces it.</li>
+    <li>It does not include sensor data sufficient for outside analysts to definitively re-identify objects in most cases. DOW explicitly invites private-sector help, which is consistent with the technical metadata being deliberately scrubbed (zeroed MP4 timestamps, no EXIF on images, no camera/sensor identifiers anywhere).</li>
+    <li>It does not provide a tied-out chain of custody from raw sensor to release file in the public-facing summaries. Researchers will need to file FOIA / archive requests, or compare release-day artifacts against the FBI Vault's existing copies of file 62-HQ-83894 to identify which pages are newly declassified vs. previously available.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>The bottom line</h2>
+  <p>The Pentagon (or, as branded, "Department of War") published 161 real declassified files on May 8, 2026, in response to a real Trump directive of February 19, 2026. That part of the story is true.</p>
+  <p>The technical handling of the release — image-only PDFs, scrubbed EXIF, zeroed MP4 timestamps — is professional and conservative. There's no forensic slip-up exposing under-redaction.</p>
+  <p>The framing of the release is where it gets interesting. The war.gov UI presents a uniform "Unresolved UAP" wall of mystery. The DVIDS captions (which DoD's own publication conventions require) reveal that 18 of the 27 video records are either identified by the original operator as a known thing (a Russian jet, a possible missile, four possible birds), explicitly flagged in the operator's own report as a sensor artifact (halo / glare / single-sensor detection / possible reflection), or have no original-observer description at all. That's two-thirds of the videos in the tranche.</p>
+  <p>Hegseth's accompanying statement called these "files, hidden behind classifications, [that] have long fueled justified speculation." Many of them are sensor blips. Some of them are aircraft the operator named at the time. The mission reports (D## files) — now text-extracted — show that several more have prosaic explanations baked in: IR lens flares during weapons employment, targets becoming "dim and disappear[ing]" on a targeting pod, and explicitly operator-doubted water reflections. The D33/PR-34 Greece case (90-degree turns at ~80 mph over the ocean surface) remains one of the few entries that doesn't have a ready explanation in its own report. The release is real; the mystery framing is doing a lot of work.</p>
+  <p>Two more things the metadata makes clear: the 41 D## files in the AARO release are <strong>not all UAP reports</strong> — D48 (a 1996 RTI booster-failure study) and D49 (a 1958–2000 Vandenberg launch summary) are space-launch reference material with zero UAP content, included as analyst context. And the release was assembled from <strong>two separate MDR cycles merged with hidden renumbering</strong> (Series 2's internal D27–D43 became filenames D49–D75), with eight reserved external slots (D66–D73) sitting empty for a future release. The story of what's in this batch is also a story of what's been deferred.</p>
+</section>
+
+<section>
+  <h2>Useful reading and primary sources</h2>
+  <ul>
+    <li><a href="https://www.war.gov/UFO/">war.gov/UFO</a> — the official DOW Release 01 hub.</li>
+    <li><a href="https://www.aaro.mil/">aaro.mil</a> — All-domain Anomaly Resolution Office.</li>
+    <li>AARO, <em>Historical Record Report Volume 1</em> (March 2024) — the most authoritative U.S. retrospective.</li>
+    <li><em>The New York Times</em>, "Pentagon Releases Files on U.F.O.s" by Helene Cooper, May 8, 2026.</li>
+    <li><em>The New York Times</em>, "Glowing Auras and 'Black Money'" (Cooper, Blumenthal, Kean), Dec 16, 2017 — the AATIP disclosure.</li>
+  </ul>
+</section>
+
+</main>
+
+<footer>
+  <p>This document summarizes publicly released government materials and peer-reviewed/established frameworks. Where the underlying record is unresolved, this document does not resolve it.</p>
+</footer>
+
+</body>
+</html>
