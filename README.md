@@ -235,4 +235,4 @@ The continuous **D66–D73 gap** (8 documents) sits between Series 2's D41 (Pers
 
 ---
 
-*Generated 2026-05-10 from forensic analysis session.*
+thomas and claude 
